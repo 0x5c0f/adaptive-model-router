@@ -1,0 +1,5 @@
+adaptive-model-router freeze: v2026.3.10-r1
+type: plugin
+mode: before_model_resolve
+runtime: per-request model override
+status: second formal archived release

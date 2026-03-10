@@ -1,0 +1,562 @@
+{
+  // 这是“完整说明模板”，不是“必须逐项照抄的最小配置”。
+  // 如果某个参数你准备沿用插件默认值，可以直接不写。
+  // 实际最建议显式写的通常是：
+  // - lanes
+  // - modelCatalog
+  // - budget
+  plugins: {
+    allow: [
+      // 建议把插件加入 allowlist，避免被视为未固定信任的本地扩展。
+      "adaptive-model-router",
+    ],
+    entries: {
+      "adaptive-model-router": {
+        enabled: true,
+        config: {
+          // 是否输出更多插件内部调试日志。
+          // 一般排查路由问题时才打开，长期生产运行建议关闭。
+          debug: false,
+
+          // 在边界分数上是否倾向于把请求抬到更高 lane。
+          // true: 更保守，复杂请求更不容易被低估。
+          // false: 更省钱，但边界请求可能被压低。
+          preferHigherWhenUncertain: true,
+
+          thresholds: {
+            // 本地评分 score <= lowMax 时，归为 low lane。
+            // 越大，越多请求会落到 low。
+            lowMax: 1,
+
+            // lowMax < score <= mediumMax 时，归为 medium lane。
+            // score > mediumMax 时，归为 high lane。
+            mediumMax: 4,
+          },
+
+          policies: {
+            // 默认策略。
+            // 可选值是插件内置的 4 种 policy：
+            // quality | balanced | cost | latency
+            //
+            // 它是“默认选模风格”，不是 lane。
+            // 也就是说，它不会直接决定 low / medium / high，
+            // 而是决定在当前 lane 下优先选择哪组模型目标。
+            default: "balanced",
+
+            // 按 agent 覆盖默认策略。
+            // 这里的 key 不是插件预置值，而是你自己运行环境中的 agentId。
+            // 只要和实际 agentId 对得上，就会生效。
+            // 适合某些专门 agent 长期偏向质量或成本。
+            agentDefaults: {
+              main: "balanced",
+              "ops-agent": "quality",
+            },
+
+            // 按 channel 覆盖默认策略。
+            // 这里的 key 也是你自己环境里的 channelId，不是插件固定名单。
+            // 例如移动端、即时聊天界面可以偏 latency。
+            channelDefaults: {
+              web: "balanced",
+              telegram: "latency",
+            },
+
+            // 按 trigger 覆盖默认策略。
+            // 常见做法是 heartbeat / cron / memory 默认走 cost。
+            triggerDefaults: {
+              user: "balanced",
+              heartbeat: "cost",
+              cron: "cost",
+              memory: "cost",
+            },
+          },
+
+          sessionStickiness: {
+            // 是否启用会话粘性。
+            // 启用后，低置信度边界请求会尽量沿用会话里最近一次更高 lane 的结果，
+            // 用来减少“上一轮高、下一轮低、再下一轮又高”的抖动。
+            enabled: true,
+
+            // 粘性状态保留时间，单位毫秒。
+            ttlMs: 30 * 60 * 1000,
+
+            // 只有当 route confidence 小于等于这个值时，才允许启用 stickiness。
+            borderlineConfidenceMax: 0.72,
+
+            // 是否优先保留更高 lane。
+            // true: 更偏稳定和质量。
+            // false: 更偏即时重新分类。
+            preserveHigherLane: true,
+
+            // 最多保留多少个会话的粘性状态。
+            maxEntries: 500,
+          },
+
+          shadow: {
+            // 是否启用 shadow mode。
+            // 它不会改变真实路由，只会额外记录“如果换其他策略会怎么选”的结果。
+            enabled: false,
+
+            // 需要对比哪些策略。
+            comparePolicies: ["quality", "cost", "latency"],
+
+            // 每轮最多记录多少个 shadow 比较结果。
+            maxComparisons: 3,
+          },
+
+          skipRoutingPatterns: {
+            // 这些系统命令会直接跳过路由。
+            // 常见用来避免 /new /reset 这类控制命令污染分类。
+            systemCommands: ["/new", "/reset", "/stop", "/help"],
+
+            // 命中这些系统提示文本时，也直接跳过路由。
+            systemPrompts: [
+              "A new session was started via /new or /reset.",
+              "Execute your Session Startup sequence now",
+            ],
+          },
+
+          routingScope: {
+            // 如果非空，只允许这些 agent 使用路由器。
+            // 适合灰度启用。
+            enabledAgents: [],
+
+            // 这些 agent 永远跳过路由。
+            disabledAgents: ["memory-worker"],
+
+            // 这些 channel 永远跳过路由。
+            disabledChannels: [],
+
+            // 这些 trigger 永远跳过路由。
+            disabledTriggers: ["memory"],
+
+            // sessionKey 命中这些前缀时跳过路由。
+            // 常用来隔离 hook、内部任务、特殊流水线。
+            disabledSessionKeyPrefixes: ["hook:"],
+          },
+
+          forceLanePatterns: {
+            // 命中这些词或短语时，直接强制 low。
+            low: ["remember this", "记住", "回忆", "不要解释", "answer directly", "直接回答"],
+
+            // 命中这些词或短语时，直接强制 medium。
+            medium: ["写一个函数", "写一个脚本", "给示例", "按步骤"],
+
+            // 命中这些词或短语时，直接强制 high。
+            high: ["架构设计", "trade-off", "迁移风险", "容灾", "回滚策略", "architecture"],
+          },
+
+          signals: {
+            // 极简、直接、轻量请求信号。
+            // 这类请求通常更适合 low。
+            simpleLow: [
+              "翻译",
+              "同义词",
+              "简短",
+              "一句话",
+              "一个词",
+              "一个字",
+              "只回答",
+              "只输出",
+              "只给答案",
+              "只要答案",
+              "rewrite",
+              "translate",
+              "synonym",
+            ],
+
+            // 明确要求快速响应的信号。
+            latency: ["快速", "立刻", "简短回答", "brief", "quick", "fast"],
+
+            // 明确要求省钱或成本优先的信号。
+            cost: ["省钱", "低成本", "cheap", "budget", "cost-sensitive"],
+
+            // 明确要求更认真、更高质量分析的信号。
+            quality: ["仔细分析", "最佳方案", "best", "deeply", "reason carefully"],
+
+            // 代码、脚本、正则、编程语言相关信号。
+            // 注意：当前实现对英文短信号会做词边界匹配，避免误伤 PostgreSQL 这类单词。
+            code: ["函数", "脚本", "代码", "sql", "regex", "正则", "python", "typescript"],
+
+            // 比较、对比、trade-off 相关信号。
+            compare: ["比较", "对比", "vs", "trade-off", "对照"],
+
+            // 风险、迁移、回滚、稳定性相关信号。
+            risk: ["风险", "迁移", "回滚", "故障", "稳定性", "成本", "risk", "rollback"],
+
+            // 架构、高可用、容灾设计相关信号。
+            architecture: ["架构", "高可用", "容灾", "设计", "architecture", "ha", "dr"],
+
+            // JSON、模板、步骤、清单、表格等结构化输出信号。
+            structuredOutput: ["json", "模板", "步骤", "清单", "周报", "report", "template", "table"],
+
+            // 建议、推荐、选型相关信号。
+            recommendation: ["建议", "recommend", "推荐", "选型"],
+
+            // 长日志、全文、长文档等长上下文信号。
+            longContext: ["长日志", "完整日志", "全文", "full document", "large log", "long context"],
+          },
+
+          lanes: {
+            // lanes 只负责声明“这类请求最终应该路由到哪个 provider/model”。
+            // 它不会单独发请求，也不会单独鉴权。
+            // 实际调用时仍然复用你当前 OpenClaw 已配置好的 provider 与 API key。
+            low: {
+              quality: {
+                // low lane 下走质量优先时使用的主模型。
+                primary: "openai/gpt-5-mini",
+                // 主模型不可用时的回退候选，按顺序尝试。
+                fallbacks: ["openai/gpt-4o-mini"],
+              },
+              balanced: {
+                // low lane 下的平衡策略。
+                primary: "openai/gpt-4o-mini",
+                fallbacks: [],
+              },
+              cost: {
+                // low lane 下的成本优先策略。
+                primary: "openai/gpt-4o-mini",
+                fallbacks: [],
+              },
+              latency: {
+                // low lane 下的速度优先策略。
+                primary: "openai/gpt-4o-mini",
+                fallbacks: [],
+              },
+            },
+
+            medium: {
+              quality: {
+                primary: "openai/gpt-5.1",
+                fallbacks: ["openai/gpt-5-mini"],
+              },
+              balanced: {
+                primary: "openai/gpt-5-mini",
+                fallbacks: ["openai/gpt-4.1-mini"],
+              },
+              cost: {
+                primary: "openai/gpt-4.1-mini",
+                fallbacks: ["openai/gpt-4o-mini"],
+              },
+              latency: {
+                primary: "openai/gpt-5-mini",
+                fallbacks: ["openai/gpt-4o-mini"],
+              },
+            },
+
+            high: {
+              quality: {
+                primary: "openai/gpt-5.1",
+                fallbacks: ["openai/gpt-5-mini"],
+              },
+              balanced: {
+                primary: "openai/gpt-5.1",
+                fallbacks: ["openai/gpt-5-mini", "openai/gpt-4o"],
+              },
+              cost: {
+                primary: "openai/gpt-5-mini",
+                fallbacks: ["openai/gpt-4.1-mini"],
+              },
+              latency: {
+                primary: "openai/gpt-5-mini",
+                fallbacks: ["openai/gpt-4o"],
+              },
+            },
+          },
+
+          modelCatalog: {
+            "openai/gpt-4o-mini": {
+              // 是否支持结构化输出。
+              structuredOutput: true,
+
+              // 是否适合长上下文。
+              longContext: false,
+
+              // 该模型的推理能力等级。
+              // 这里的等级用于能力过滤，不是展示信息。
+              reasoningLevel: "low",
+
+              // 可选：输入 token 单价，单位 USD / 1M tokens。
+              // 如果你要启用美元预算护栏，就需要尽量补齐价格字段。
+              inputUsdPer1m: 0.15,
+
+              // 可选：输出 token 单价，单位 USD / 1M tokens。
+              outputUsdPer1m: 0.6,
+
+              // 可选：缓存读取单价。
+              cacheReadUsdPer1m: 0,
+
+              // 可选：缓存写入单价。
+              cacheWriteUsdPer1m: 0,
+
+              // 备注信息，不参与路由逻辑。
+              notes: "cheap default",
+            },
+
+            "openai/gpt-4.1-mini": {
+              structuredOutput: true,
+              longContext: false,
+              reasoningLevel: "medium",
+              notes: "cheap medium lane model",
+            },
+
+            "openai/gpt-4o": {
+              structuredOutput: true,
+              longContext: false,
+              reasoningLevel: "medium",
+              notes: "general balanced fallback",
+            },
+
+            "openai/gpt-5-mini": {
+              structuredOutput: true,
+              longContext: true,
+              reasoningLevel: "medium",
+              notes: "strong medium and affordable high fallback",
+            },
+
+            "openai/gpt-5.1": {
+              structuredOutput: true,
+              longContext: true,
+              reasoningLevel: "high",
+              notes: "premium reasoning target",
+            },
+          },
+
+          audit: {
+            // 是否启用审计日志。
+            enabled: true,
+
+            // 审计目录。
+            // 留空时默认使用 ~/.openclaw/logs
+            // 允许写绝对路径，也允许写 ~/ 开头的路径。
+            dir: "",
+
+            // 审计文件名。
+            file: "adaptive-model-router.audit.jsonl",
+
+            // promptPreview 最多保留多少字符。
+            // 主要影响审计展示长度，不影响真实路由。
+            maxPromptChars: 240,
+
+            // 当前日志超过多少字节时开始轮转。
+            // 0 表示关闭轮转。
+            maxBytes: 1048576,
+
+            // 最多保留多少个编号归档文件。
+            maxFiles: 5,
+          },
+
+          counters: {
+            // 是否记录 route counters 快照。
+            enabled: true,
+
+            // counters 目录。
+            // 留空时默认使用插件状态目录，常见路径是：
+            // ~/.openclaw/plugins/adaptive-model-router
+            // 允许写绝对路径，也允许写 ~/ 开头的路径。
+            dir: "",
+
+            // counters 文件名。
+            file: "route-counters.json",
+          },
+
+          remoteJudge: {
+            // 是否启用远程边界复判。
+            // 关闭时，插件仍然会正常工作，只是完全依赖：
+            // - 本地规则分类
+            // - 可选 learnedRouter
+            // - feedback / stickiness / budget / health
+            enabled: false,
+
+            // OpenAI 兼容接口地址。
+            endpoint: "",
+
+            // 直接内联 API Key。
+            // 一般不推荐，生产更建议用环境变量。
+            apiKey: "",
+
+            // 从哪个环境变量读取 API Key。
+            apiKeyEnv: "OPENCLAW_MODEL_ROUTER_JUDGE_API_KEY",
+
+            // 远程复判使用的模型。
+            // 注意：这里应该写成 remoteJudge.endpoint 所接受的模型名，
+            // 它不一定要和 lanes 中真实对话使用的 provider/model 写法完全一致。
+            model: "openai/gpt-4o-mini",
+
+            // 请求超时，单位毫秒。
+            timeoutMs: 4000,
+
+            // 发给远程复判器的 prompt 最长截断长度。
+            maxPromptChars: 1200,
+
+            // 只有本地 confidence 落在这个区间内才会触发 remote judge。
+            // 这说明它不是主分类器，而是边界样本的补充层。
+            minConfidence: 0.55,
+            maxConfidence: 0.72,
+
+            // 远程复判器最大输出 token。
+            maxOutputTokens: 120,
+
+            // 额外请求头。
+            headers: {
+              "X-Route-Source": "adaptive-model-router",
+            },
+          },
+
+          learnedRouter: {
+            // 是否启用本地 learned router。
+            //
+            // 它的定位不是“主路由器”，而是“边界样本修正器”：
+            // - 基础本地规则先给出一个 lane
+            // - learnedRouter 只在低置信度边界区间里尝试修正这个 lane
+            // - 它完全本地运行，不调用外部 API
+            // - 它依赖历史审计样本，所以刚启用时效果通常有限
+            enabled: true,
+
+            // 本地 learned router 模型所在目录。
+            // 留空时默认使用插件状态目录，常见路径是：
+            // ~/.openclaw/plugins/adaptive-model-router
+            // 允许写绝对路径，也允许写 ~/ 开头的路径。
+            dir: "",
+
+            // learned router 模型文件名。
+            file: "learned-router.json",
+
+            // 仅在本地置信度落在这个区间时尝试 learned router。
+            // 这很重要，因为它不是为了替代所有请求的分类，而是专门处理边界样本。
+            minConfidence: 0.55,
+            maxConfidence: 0.72,
+
+            // 训练时最多使用多少条样本。
+            // 样本来自审计日志中的历史 route_decision。
+            maxExamples: 400,
+
+            // kNN 的 k 值。
+            // 越大越平滑，越小越敏感。
+            k: 5,
+
+            // 最低相似度阈值。
+            // 太低时 learned router 结果不会生效。
+            minSimilarity: 0.12,
+
+            // 是否忽略已经被预算护栏改写过的决策样本。
+            // 一般建议开启，避免把“预算降档”误当成“正确标签”。
+            ignoreBudgetAdjusted: true,
+
+            autoTrain: {
+              // 是否启用自动增量训练。
+              // 打开后，插件会在后台按节奏重新构建本地 learned-router 模型文件。
+              enabled: true,
+
+              // 至少新增多少条 route_decision 后才自动训练。
+              minNewDecisions: 12,
+
+              // 两次自动训练的最短间隔。
+              cooldownMs: 30 * 60 * 1000,
+
+              // 自动训练时最多读取多少条 audit。
+              maxAuditLines: 800,
+            },
+          },
+
+          health: {
+            // 是否启用本地 health / cooldown 机制。
+            enabled: true,
+
+            // 最多保留多少个冷却条目。
+            maxEntries: 256,
+
+            // 记录“某个 session 最近实际用了哪个模型”的保留时长。
+            sessionTtlMs: 6 * 60 * 60 * 1000,
+
+            // 模型成功完成后是否自动清除冷却状态。
+            recordSuccessClearsCooldown: true,
+
+            cooldownMs: {
+              // 命中 rate limit 类错误后的冷却时长。
+              rateLimit: 5 * 60 * 1000,
+
+              // 命中 overloaded 类错误后的冷却时长。
+              overloaded: 3 * 60 * 1000,
+
+              // 命中 timeout 类错误后的冷却时长。
+              timeout: 60 * 1000,
+
+              // 命中 billing 或额度问题后的冷却时长。
+              billing: 30 * 60 * 1000,
+            },
+          },
+
+          feedback: {
+            // 是否启用反馈闭环。
+            // 它主要处理“用户上一轮不满意”或“要求更深入”的情况。
+            enabled: true,
+
+            // 上一轮 route_decision 在多长时间内仍可被视为“可反馈”。
+            windowMs: 20 * 60 * 1000,
+
+            // 最多缓存多少个 session 的反馈状态。
+            maxEntries: 500,
+
+            // 命中这些词时，视为 retry 信号。
+            // retry 通常会推动下一轮升级。
+            retrySignals: ["重试", "再试", "重新", "不对", "不太对", "不准确", "答错", "try again", "wrong", "retry"],
+
+            // 命中这些词时，视为 deepen 信号。
+            // deepen 倾向保持或提升更强模型。
+            deepenSignals: ["更详细", "深入", "继续分析", "展开", "详细一点", "trade-off", "补充风险", "deeper", "more detail"],
+
+            // 是否尽量保留之前更高的 lane。
+            preserveHigherLane: true,
+
+            // 是否在反馈触发时优先切到 quality 策略。
+            upgradePolicyToQuality: true,
+          },
+
+          budget: {
+            // 是否启用预算护栏。
+            // 它不负责判断请求是否复杂，只负责在预算或配额受限时把结果压回更便宜的路线。
+            enabled: true,
+
+            // 预算状态目录。
+            // 留空时默认使用插件状态目录，常见路径是：
+            // ~/.openclaw/plugins/adaptive-model-router
+            // 允许写绝对路径，也允许写 ~/ 开头的路径。
+            dir: "",
+
+            // 预算状态文件名。
+            file: "budget-state.json",
+
+            // 每日美元上限。
+            // 0 表示关闭这项限制。
+            // 注意：美元预算要真正生效，前提是 modelCatalog 中配置了对应模型的价格字段。
+            dailyUsdLimit: 0,
+
+            // 每个 session 的美元上限。
+            // 0 表示关闭这项限制。
+            // 同样依赖 modelCatalog 中的价格字段。
+            sessionUsdLimit: 0,
+
+            // 每日最多允许多少次 high lane 决策。
+            // 0 表示关闭这项限制。
+            // 这项限制不依赖 modelCatalog 价格，配置后就会生效。
+            maxHighLaneRequestsPerDay: 6,
+
+            // 每个 session 最多允许多少次 high lane 决策。
+            // 0 表示关闭这项限制。
+            // 这项限制也不依赖价格信息。
+            maxHighLaneRequestsPerSession: 2,
+
+            // 受限后是否优先把 policy 改成 cost。
+            preferCostPolicyWhenLimited: true,
+
+            // 超过美元预算时，允许保留到的最高 lane。
+            maxLaneOnBudgetExceeded: "medium",
+
+            // 超过请求配额时，允许保留到的最高 lane。
+            maxLaneOnQuotaExceeded: "medium",
+          },
+        },
+      },
+    },
+  },
+}

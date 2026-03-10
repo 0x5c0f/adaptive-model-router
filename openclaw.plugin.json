@@ -1,0 +1,283 @@
+{
+  "id": "adaptive-model-router",
+  "name": "Adaptive Model Router",
+  "description": "Per-request model routing with lane, policy, capability filtering, and session stickiness.",
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "debug": { "type": "boolean" },
+      "preferHigherWhenUncertain": { "type": "boolean" },
+      "thresholds": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "lowMax": { "type": "integer", "minimum": 0 },
+          "mediumMax": { "type": "integer", "minimum": 0 }
+        }
+      },
+      "policies": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "default": { "type": "string", "enum": ["quality", "balanced", "cost", "latency"] },
+          "agentDefaults": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "enum": ["quality", "balanced", "cost", "latency"]
+            }
+          },
+          "channelDefaults": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "enum": ["quality", "balanced", "cost", "latency"]
+            }
+          },
+          "triggerDefaults": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "user": { "type": "string", "enum": ["quality", "balanced", "cost", "latency"] },
+              "heartbeat": { "type": "string", "enum": ["quality", "balanced", "cost", "latency"] },
+              "cron": { "type": "string", "enum": ["quality", "balanced", "cost", "latency"] },
+              "memory": { "type": "string", "enum": ["quality", "balanced", "cost", "latency"] }
+            }
+          }
+        }
+      },
+      "sessionStickiness": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "enabled": { "type": "boolean" },
+          "ttlMs": { "type": "integer", "minimum": 1000 },
+          "borderlineConfidenceMax": { "type": "number", "minimum": 0, "maximum": 1 },
+          "preserveHigherLane": { "type": "boolean" },
+          "maxEntries": { "type": "integer", "minimum": 1 }
+        }
+      },
+      "shadow": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "enabled": { "type": "boolean" },
+          "comparePolicies": { "$ref": "#/$defs/stringList" },
+          "maxComparisons": { "type": "integer", "minimum": 1 }
+        }
+      },
+      "skipRoutingPatterns": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "systemCommands": { "$ref": "#/$defs/stringList" },
+          "systemPrompts": { "$ref": "#/$defs/stringList" }
+        }
+      },
+      "routingScope": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "enabledAgents": { "$ref": "#/$defs/stringList" },
+          "disabledAgents": { "$ref": "#/$defs/stringList" },
+          "disabledChannels": { "$ref": "#/$defs/stringList" },
+          "disabledTriggers": { "$ref": "#/$defs/stringList" },
+          "disabledSessionKeyPrefixes": { "$ref": "#/$defs/stringList" }
+        }
+      },
+      "forceLanePatterns": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "low": { "$ref": "#/$defs/stringList" },
+          "medium": { "$ref": "#/$defs/stringList" },
+          "high": { "$ref": "#/$defs/stringList" }
+        }
+      },
+      "signals": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "simpleLow": { "$ref": "#/$defs/stringList" },
+          "latency": { "$ref": "#/$defs/stringList" },
+          "cost": { "$ref": "#/$defs/stringList" },
+          "quality": { "$ref": "#/$defs/stringList" },
+          "code": { "$ref": "#/$defs/stringList" },
+          "compare": { "$ref": "#/$defs/stringList" },
+          "risk": { "$ref": "#/$defs/stringList" },
+          "architecture": { "$ref": "#/$defs/stringList" },
+          "structuredOutput": { "$ref": "#/$defs/stringList" },
+          "recommendation": { "$ref": "#/$defs/stringList" },
+          "longContext": { "$ref": "#/$defs/stringList" }
+        }
+      },
+      "lanes": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "low": { "$ref": "#/$defs/laneConfig" },
+          "medium": { "$ref": "#/$defs/laneConfig" },
+          "high": { "$ref": "#/$defs/laneConfig" }
+        }
+      },
+      "modelCatalog": {
+        "type": "object",
+        "additionalProperties": { "$ref": "#/$defs/modelCapabilities" }
+      },
+      "audit": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "enabled": { "type": "boolean" },
+          "dir": { "type": "string" },
+          "file": { "type": "string" },
+          "maxPromptChars": { "type": "integer", "minimum": 32 },
+          "maxBytes": { "type": "integer", "minimum": 0 },
+          "maxFiles": { "type": "integer", "minimum": 1 }
+        }
+      },
+      "counters": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "enabled": { "type": "boolean" },
+          "dir": { "type": "string" },
+          "file": { "type": "string" }
+        }
+      },
+      "remoteJudge": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "enabled": { "type": "boolean" },
+          "endpoint": { "type": "string" },
+          "apiKey": { "type": "string" },
+          "apiKeyEnv": { "type": "string" },
+          "model": { "type": "string" },
+          "timeoutMs": { "type": "integer", "minimum": 500 },
+          "maxPromptChars": { "type": "integer", "minimum": 64 },
+          "minConfidence": { "type": "number", "minimum": 0, "maximum": 1 },
+          "maxConfidence": { "type": "number", "minimum": 0, "maximum": 1 },
+          "maxOutputTokens": { "type": "integer", "minimum": 32 },
+          "headers": {
+            "type": "object",
+            "additionalProperties": { "type": "string" }
+          }
+        }
+      },
+      "learnedRouter": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "enabled": { "type": "boolean" },
+          "dir": { "type": "string" },
+          "file": { "type": "string" },
+          "minConfidence": { "type": "number", "minimum": 0, "maximum": 1 },
+          "maxConfidence": { "type": "number", "minimum": 0, "maximum": 1 },
+          "maxExamples": { "type": "integer", "minimum": 1 },
+          "k": { "type": "integer", "minimum": 1 },
+          "minSimilarity": { "type": "number", "minimum": 0, "maximum": 1 },
+          "ignoreBudgetAdjusted": { "type": "boolean" },
+          "autoTrain": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "enabled": { "type": "boolean" },
+              "minNewDecisions": { "type": "integer", "minimum": 1 },
+              "cooldownMs": { "type": "integer", "minimum": 0 },
+              "maxAuditLines": { "type": "integer", "minimum": 1 }
+            }
+          }
+        }
+      },
+      "health": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "enabled": { "type": "boolean" },
+          "maxEntries": { "type": "integer", "minimum": 1 },
+          "sessionTtlMs": { "type": "integer", "minimum": 60000 },
+          "recordSuccessClearsCooldown": { "type": "boolean" },
+          "cooldownMs": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "rateLimit": { "type": "integer", "minimum": 1000 },
+              "overloaded": { "type": "integer", "minimum": 1000 },
+              "timeout": { "type": "integer", "minimum": 1000 },
+              "billing": { "type": "integer", "minimum": 1000 }
+            }
+          }
+        }
+      },
+      "feedback": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "enabled": { "type": "boolean" },
+          "windowMs": { "type": "integer", "minimum": 1000 },
+          "maxEntries": { "type": "integer", "minimum": 1 },
+          "retrySignals": { "$ref": "#/$defs/stringList" },
+          "deepenSignals": { "$ref": "#/$defs/stringList" },
+          "preserveHigherLane": { "type": "boolean" },
+          "upgradePolicyToQuality": { "type": "boolean" }
+        }
+      },
+      "budget": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "enabled": { "type": "boolean" },
+          "dir": { "type": "string" },
+          "file": { "type": "string" },
+          "dailyUsdLimit": { "type": "number", "minimum": 0 },
+          "sessionUsdLimit": { "type": "number", "minimum": 0 },
+          "maxHighLaneRequestsPerDay": { "type": "integer", "minimum": 0 },
+          "maxHighLaneRequestsPerSession": { "type": "integer", "minimum": 0 },
+          "preferCostPolicyWhenLimited": { "type": "boolean" },
+          "maxLaneOnBudgetExceeded": { "type": "string", "enum": ["low", "medium", "high"] },
+          "maxLaneOnQuotaExceeded": { "type": "string", "enum": ["low", "medium", "high"] }
+        }
+      }
+    },
+    "$defs": {
+      "stringList": {
+        "type": "array",
+        "items": { "type": "string" }
+      },
+      "laneTarget": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "primary": { "type": "string" },
+          "fallbacks": { "$ref": "#/$defs/stringList" }
+        }
+      },
+      "laneConfig": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "quality": { "$ref": "#/$defs/laneTarget" },
+          "balanced": { "$ref": "#/$defs/laneTarget" },
+          "cost": { "$ref": "#/$defs/laneTarget" },
+          "latency": { "$ref": "#/$defs/laneTarget" }
+        }
+      },
+      "modelCapabilities": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "structuredOutput": { "type": "boolean" },
+          "longContext": { "type": "boolean" },
+          "reasoningLevel": { "type": "string", "enum": ["low", "medium", "high"] },
+          "inputUsdPer1m": { "type": "number", "minimum": 0 },
+          "outputUsdPer1m": { "type": "number", "minimum": 0 },
+          "cacheReadUsdPer1m": { "type": "number", "minimum": 0 },
+          "cacheWriteUsdPer1m": { "type": "number", "minimum": 0 },
+          "notes": { "type": "string" }
+        }
+      }
+    }
+  }
+}
