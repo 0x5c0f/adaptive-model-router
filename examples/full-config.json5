@@ -5,6 +5,11 @@
   // - lanes
   // - modelCatalog
   // - budget
+  //
+  // 还要注意：
+  // - 插件不会永久改写 openclaw.json 里 agents 的默认模型配置
+  // - 但在实际运行效果上，只要请求命中了路由链路，它就会在这一轮覆盖默认 agent 模型
+  // - 所以 agents 里的默认模型更像“静态基线和兜底值”
   plugins: {
     allow: [
       // 建议把插件加入 allowlist，避免被视为未固定信任的本地扩展。

@@ -7,7 +7,7 @@ Adaptive per-request model router plugin for **OpenClaw**.
 它只做一件事：模型路由。
 
 - 不接管 agent 执行流程
-- 不创建子代理
+- 插件自身不会为了模型路由创建子代理
 - 不修改会话历史
 - 不依赖 OpenClaw core 改动
 
@@ -86,6 +86,8 @@ extensions/adaptive-model-router
 - 插件内部默认值只是推荐设定和安全兜底
 - 如果你没有显式配置 `lanes`，插件会尽量从当前模型配置推导一个安全映射
 - `lanes` 只定义要路由到哪个 `provider/model`，真正的鉴权和调用仍然复用你现有的 OpenClaw provider 配置
+- 插件不会把 `agents` 下的默认模型配置写回磁盘，但在运行效果上，只要请求命中了路由链路，它就会在这一轮覆盖默认 agent 模型
+- 所以对正常对话流来说，`agents` 中的默认模型更像“静态基线和兜底值”，而插件会成为长期的运行时主决策层
 
 启用后建议先执行：
 
