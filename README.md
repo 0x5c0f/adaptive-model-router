@@ -381,6 +381,96 @@ openclaw router audit --type route_decision
 
 `forceLanePatterns.low / medium / high` 的行为也是一样。
 
+## `shadow`、`skipRoutingPatterns`、`routingScope` 的配置语义
+
+这三组配置的合并方式并不完全相同：
+
+- `routingScope.*`
+  - 默认值本来就是空数组
+  - 不写时等于 `[]`
+  - 写数组时直接使用
+  - 写 `[]` 也会生效
+  - `enabledAgents` 非空时，先当作 allowlist 使用
+  - 即使某个 agent 在 `enabledAgents` 里，只要它同时命中 `disabledAgents`，最终仍会被跳过
+
+- `shadow.enabled`
+  - 布尔覆盖
+  - 不写时继承默认值 `false`
+
+- `shadow.maxComparisons`
+  - 正整数覆盖
+  - 不写时继承默认值 `3`
+  - 写 `0`、负数或非整数时回退默认值
+
+- `shadow.comparePolicies`
+  - 不写时继承默认值 `["quality", "cost", "latency"]`
+  - 写非空有效数组时，只使用你提供的数组本身，并会对该数组内部去重
+  - 它不会把你的数组和默认值做合并
+  - 例如写 `["quality", "quality"]`，结果是 `["quality"]`
+  - 例如写 `["balanced"]`，结果就是 `["balanced"]`，不会自动补回默认值里的 `cost` 和 `latency`
+  - 当前写 `[]` 会回退默认值，不会清空
+
+- `skipRoutingPatterns.systemCommands / systemPrompts`
+  - 不写时继承默认值
+  - 写非空数组时，只使用你提供的数组本身
+  - 不会和默认值做追加或合并
+  - 当前不会额外做去重，按你给出的顺序和内容使用
+  - 例如写 `["/new"]`，结果就是只跳过 `"/new"`，不会自动补回 `"/reset" "/stop" "/help"`
+  - 例如写 `["/new", "/new"]`，结果里也会保留这两个重复项
+  - 当前写 `[]` 会回退默认值，不会清空
+
+可以把它们理解成两类：
+
+- `signals.*` / `forceLanePatterns.*`：支持显式清空
+- `skipRoutingPatterns.*` / `shadow.comparePolicies`：默认更偏安全护栏，空数组会回退默认值
+
+## `lanes.fallbacks` 和 `modelCatalog` 的配置语义
+
+还有两处对象配置也值得特别注意：
+
+- `lanes.<lane>.<policy>.fallbacks`
+  - 不写时继承默认 fallback 列表
+  - 写非空数组时只使用你提供的数组
+  - 写 `[]` 时会显式清空这组 fallback
+  - 也就是说，`[]` 在这里表示“不要任何回退候选”
+
+- `modelCatalog`
+  - 顶层是按模型引用 key 合并，例如 `openai/gpt-5-mini`
+  - 但进入某个 key 之后，当前实现更接近“整条记录重建”，不是字段级深合并
+  - 如果你给一个默认已存在的模型只写部分字段，没写出来的字段不会继续继承那条默认记录里的旧值
+
+例如，默认里 `openai/gpt-5-mini` 可能有：
+
+```jsonc
+{
+  "structuredOutput": true,
+  "longContext": true,
+  "reasoningLevel": "medium"
+}
+```
+
+如果你配置成：
+
+```jsonc
+{
+  "modelCatalog": {
+    "openai/gpt-5-mini": {
+      "inputUsdPer1m": 0.25
+    }
+  }
+}
+```
+
+那当前结果不会是“在默认能力信息上补一项价格”，而更接近：
+
+```jsonc
+{
+  "inputUsdPer1m": 0.25
+}
+```
+
+所以对已存在模型条目做修改时，更稳妥的写法是把你仍然需要保留的字段一起写出来。
+
 ## `policies.default` 是什么
 
 `policies.default` 是默认路由策略。

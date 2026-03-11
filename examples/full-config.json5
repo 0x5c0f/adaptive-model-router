@@ -102,18 +102,28 @@
             enabled: false,
 
             // 需要对比哪些策略。
+            // 这里要求是非空有效数组；如果写成 []，当前会回退到默认值，
+            // 而不是清空比较列表。
+            // 非空数组时，只使用你写的这一组策略，并对这组策略内部自动去重。
+            // 它不会和默认策略列表做追加合并。
             comparePolicies: ["quality", "cost", "latency"],
 
             // 每轮最多记录多少个 shadow 比较结果。
+            // 这里只接受正整数；不合法值会回退默认值。
             maxComparisons: 3,
           },
 
           skipRoutingPatterns: {
             // 这些系统命令会直接跳过路由。
             // 常见用来避免 /new /reset 这类控制命令污染分类。
+            // 这里写非空数组时会覆盖默认值；写成 [] 时当前会回退默认值。
+            // 非空数组时，只使用你写的这一组命令；不会和默认列表追加合并。
+            // 当前也不会额外去重。
             systemCommands: ["/new", "/reset", "/stop", "/help"],
 
             // 命中这些系统提示文本时，也直接跳过路由。
+            // 这里和 systemCommands 一样，[] 当前不会清空默认值。
+            // 非空数组时，只使用你写的这一组文本，不做追加合并。
             systemPrompts: [
               "A new session was started via /new or /reset.",
               "Execute your Session Startup sequence now",
@@ -123,6 +133,9 @@
           routingScope: {
             // 如果非空，只允许这些 agent 使用路由器。
             // 适合灰度启用。
+            // 这组数组没有内置非空默认值，[] 会按空数组原样生效。
+            // 但要注意：它只是第一层 allowlist。
+            // 如果同一个 agent 也出现在 disabledAgents 里，最终仍然会被跳过。
             enabledAgents: [],
 
             // 这些 agent 永远跳过路由。
@@ -217,6 +230,7 @@
                 // low lane 下走质量优先时使用的主模型。
                 primary: "openai/gpt-5-mini",
                 // 主模型不可用时的回退候选，按顺序尝试。
+                // 如果显式写成 []，表示这一档不要任何 fallback。
                 fallbacks: ["openai/gpt-4o-mini"],
               },
               balanced: {
@@ -276,6 +290,11 @@
           },
 
           modelCatalog: {
+            // 顶层是按模型引用 key 合并，例如 "openai/gpt-5-mini"。
+            // 但对一个默认已存在的 key 做修改时，当前实现不是字段级深合并。
+            // 如果你只写了部分字段，没写出来的旧字段不会自动保留。
+            // 所以修改默认已有模型时，建议把仍然需要的字段一起写全。
+
             "openai/gpt-4o-mini": {
               // 是否支持结构化输出。
               structuredOutput: true,

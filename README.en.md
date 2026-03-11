@@ -173,6 +173,59 @@ For example:
 - set `signals.simpleLow: ["answer directly", "one word"]`: fully replace the default list
 - set `signals.simpleLow: []`: disable that default list entirely
 
+## `shadow`, `skipRoutingPatterns`, and `routingScope` semantics
+
+These groups do not all merge the same way:
+
+- `routingScope.*`
+  - defaults are already empty arrays
+  - omit the field and it stays `[]`
+  - provide an array and it is used directly
+  - `[]` is valid and effective
+  - when `enabledAgents` is non-empty, it acts like an allowlist first
+  - even then, an agent that also matches `disabledAgents` is still skipped
+
+- `shadow.enabled`
+  - simple boolean override
+  - omitted means the default `false`
+
+- `shadow.maxComparisons`
+  - positive integer override
+  - omitted means the default `3`
+  - `0`, negatives, or non-integers fall back to the default
+
+- `shadow.comparePolicies`
+  - omitted means the default `["quality", "cost", "latency"]`
+  - a non-empty valid array uses only the array you provided, with deduplication inside that array
+  - it does not merge your array with the defaults
+  - for example, `["quality", "quality"]` becomes `["quality"]`
+  - for example, `["balanced"]` stays `["balanced"]`; it does not add back `cost` or `latency`
+  - `[]` currently falls back to the default instead of clearing it
+
+- `skipRoutingPatterns.systemCommands / systemPrompts`
+  - omitted means the built-in defaults
+  - a non-empty array uses only the array you provided
+  - it does not append to or merge with the defaults
+  - it is not additionally deduplicated
+  - for example, `["/new"]` means only `"/new"` is skipped
+  - for example, `["/new", "/new"]` keeps both duplicate entries
+  - `[]` currently falls back to the defaults instead of clearing them
+
+## `lanes.fallbacks` and `modelCatalog` semantics
+
+Two more object-based settings are easy to misread:
+
+- `lanes.<lane>.<policy>.fallbacks`
+  - omitted means inherit the default fallback list
+  - a non-empty array uses only the array you provided
+  - `[]` explicitly clears the fallback list
+  - in other words, `[]` here means "no fallback candidates"
+
+- `modelCatalog`
+  - the top level merges by model ref key, such as `openai/gpt-5-mini`
+  - but once a key is present, the current implementation behaves more like rebuilding that record than deep-merging its fields
+  - if you provide only part of an existing default model entry, unspecified fields do not keep the old default values for that same entry
+
 ## Useful Commands
 
 ```bash
