@@ -363,6 +363,24 @@ openclaw router audit --type route_decision
 - `feedback`: 重试和加深追问闭环
 - `budget`: 配额与预算护栏
 
+## `forceLanePatterns` 和 `signals` 的覆盖语义
+
+`forceLanePatterns.*` 和 `signals.*` 都是数组配置，它们不会在默认值基础上做追加。
+
+实际语义是：
+
+- 字段缺失：继承插件内置默认值
+- 字段存在且是数组：直接使用你提供的数组
+- 空数组 `[]`：表示显式清空这一组默认值
+
+例如：
+
+- 不写 `signals.simpleLow`：继续使用默认的轻量请求词表
+- `signals.simpleLow: ["只回答", "一个词"]`：完全覆盖默认词表
+- `signals.simpleLow: []`：彻底禁用这组默认词表
+
+`forceLanePatterns.low / medium / high` 的行为也是一样。
+
 ## `policies.default` 是什么
 
 `policies.default` 是默认路由策略。

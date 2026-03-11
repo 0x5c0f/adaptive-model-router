@@ -192,6 +192,10 @@ function toArray(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string" && item.trim()) : [];
 }
 
+function resolveExplicitStringList(value: unknown, defaults: string[]): string[] {
+  return Array.isArray(value) ? toArray(value) : defaults;
+}
+
 function mergeTarget(raw: unknown, defaults: LaneTarget): LaneTarget {
   const value = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
   return {
@@ -374,30 +378,22 @@ export function mergeConfig(raw: unknown): RouterConfig {
       disabledSessionKeyPrefixes: toArray(routingScope.disabledSessionKeyPrefixes),
     },
     forceLanePatterns: {
-      low: toArray(forceLanePatterns.low).length ? toArray(forceLanePatterns.low) : DEFAULT_CONFIG.forceLanePatterns.low,
-      medium: toArray(forceLanePatterns.medium).length
-        ? toArray(forceLanePatterns.medium)
-        : DEFAULT_CONFIG.forceLanePatterns.medium,
-      high: toArray(forceLanePatterns.high).length ? toArray(forceLanePatterns.high) : DEFAULT_CONFIG.forceLanePatterns.high,
+      low: resolveExplicitStringList(forceLanePatterns.low, DEFAULT_CONFIG.forceLanePatterns.low),
+      medium: resolveExplicitStringList(forceLanePatterns.medium, DEFAULT_CONFIG.forceLanePatterns.medium),
+      high: resolveExplicitStringList(forceLanePatterns.high, DEFAULT_CONFIG.forceLanePatterns.high),
     },
     signals: {
-      simpleLow: toArray(signals.simpleLow).length ? toArray(signals.simpleLow) : DEFAULT_CONFIG.signals.simpleLow,
-      latency: toArray(signals.latency).length ? toArray(signals.latency) : DEFAULT_CONFIG.signals.latency,
-      cost: toArray(signals.cost).length ? toArray(signals.cost) : DEFAULT_CONFIG.signals.cost,
-      quality: toArray(signals.quality).length ? toArray(signals.quality) : DEFAULT_CONFIG.signals.quality,
-      code: toArray(signals.code).length ? toArray(signals.code) : DEFAULT_CONFIG.signals.code,
-      compare: toArray(signals.compare).length ? toArray(signals.compare) : DEFAULT_CONFIG.signals.compare,
-      risk: toArray(signals.risk).length ? toArray(signals.risk) : DEFAULT_CONFIG.signals.risk,
-      architecture: toArray(signals.architecture).length
-        ? toArray(signals.architecture)
-        : DEFAULT_CONFIG.signals.architecture,
-      structuredOutput: toArray(signals.structuredOutput).length
-        ? toArray(signals.structuredOutput)
-        : DEFAULT_CONFIG.signals.structuredOutput,
-      recommendation: toArray(signals.recommendation).length
-        ? toArray(signals.recommendation)
-        : DEFAULT_CONFIG.signals.recommendation,
-      longContext: toArray(signals.longContext).length ? toArray(signals.longContext) : DEFAULT_CONFIG.signals.longContext,
+      simpleLow: resolveExplicitStringList(signals.simpleLow, DEFAULT_CONFIG.signals.simpleLow),
+      latency: resolveExplicitStringList(signals.latency, DEFAULT_CONFIG.signals.latency),
+      cost: resolveExplicitStringList(signals.cost, DEFAULT_CONFIG.signals.cost),
+      quality: resolveExplicitStringList(signals.quality, DEFAULT_CONFIG.signals.quality),
+      code: resolveExplicitStringList(signals.code, DEFAULT_CONFIG.signals.code),
+      compare: resolveExplicitStringList(signals.compare, DEFAULT_CONFIG.signals.compare),
+      risk: resolveExplicitStringList(signals.risk, DEFAULT_CONFIG.signals.risk),
+      architecture: resolveExplicitStringList(signals.architecture, DEFAULT_CONFIG.signals.architecture),
+      structuredOutput: resolveExplicitStringList(signals.structuredOutput, DEFAULT_CONFIG.signals.structuredOutput),
+      recommendation: resolveExplicitStringList(signals.recommendation, DEFAULT_CONFIG.signals.recommendation),
+      longContext: resolveExplicitStringList(signals.longContext, DEFAULT_CONFIG.signals.longContext),
     },
     lanes: {
       low: mergeLaneConfig(lanes.low, DEFAULT_CONFIG.lanes.low),

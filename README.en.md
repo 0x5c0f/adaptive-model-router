@@ -157,6 +157,22 @@ Use that file if you want every public config key documented inline.
 - `feedback`
 - `budget`
 
+## `forceLanePatterns` and `signals` override semantics
+
+`forceLanePatterns.*` and `signals.*` are array settings. They do not append to the built-in defaults.
+
+The behavior is:
+
+- missing field: inherit the built-in default list
+- field present and array: use your array exactly as provided
+- empty array `[]`: explicitly clear that default list
+
+For example:
+
+- omit `signals.simpleLow`: keep the built-in light-request vocabulary
+- set `signals.simpleLow: ["answer directly", "one word"]`: fully replace the default list
+- set `signals.simpleLow: []`: disable that default list entirely
+
 ## Useful Commands
 
 ```bash

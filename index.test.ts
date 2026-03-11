@@ -14,6 +14,7 @@ import registerRouter, {
   formatCountersReport,
   formatEvalSummary,
   inferPolicy,
+  mergeConfig,
   pickEligibleModelRef,
   shouldSkipRoutingForContext,
   queryAuditLog,
@@ -165,6 +166,24 @@ describe("adaptive-model-router", () => {
   it("routes ultra-short direct-answer prompts to the low lane", () => {
     const decision = classifyPrompt("只回答一个词：法国的首都？", registerConfig() as any, { trigger: "user" });
     expect(decision.lane).toBe("low");
+  });
+
+  it("allows signals arrays to be explicitly cleared", () => {
+    const cfg = mergeConfig({
+      signals: {
+        simpleLow: [],
+      },
+    });
+    expect(cfg.signals.simpleLow).toEqual([]);
+  });
+
+  it("allows forceLanePatterns arrays to be explicitly cleared", () => {
+    const cfg = mergeConfig({
+      forceLanePatterns: {
+        low: [],
+      },
+    });
+    expect(cfg.forceLanePatterns.low).toEqual([]);
   });
 
   it("does not treat database names with sql substrings as code prompts", () => {
