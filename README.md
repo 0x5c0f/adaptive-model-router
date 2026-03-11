@@ -113,6 +113,28 @@ openclaw router audit --type route_decision
 7. 应用 budget 与 health 护栏
 8. 从 `lanes` 配置的候选模型中选出最终 `provider/model`
 
+这里最容易误解的一点是：
+
+- `lane` 主要回答“这条请求难不难”
+- `policy` 主要回答“这条请求按什么风格选模型”
+
+实际顺序是：
+
+1. 先根据 prompt 复杂度、长度、结构、需求信号，判定 `low / medium / high`
+2. 再根据 prompt 策略信号或默认策略，判定 `quality / balanced / cost / latency`
+3. 最后再去 `lanes[lane][policy]` 里找真实候选模型
+
+所以更接近真实实现的理解应该是：
+
+- 简单问题先落到 `low`
+- 然后再从 `low.quality / low.balanced / low.cost / low.latency` 里选最终目标
+
+例如：
+
+- 简单问题 + 默认策略 -> `lanes.low.balanced`
+- 简单问题 + 明确要求快 -> `lanes.low.latency`
+- 复杂问题 + 明确要求省钱 -> `lanes.high.cost`
+
 ## 推荐的验证方式
 
 不要只测一种 prompt。至少覆盖这些类型：
@@ -305,6 +327,12 @@ openclaw router audit --type route_decision
 完整、逐项注释的配置样例单独放在：
 
 - `extensions/adaptive-model-router/examples/full-config.json5`
+- `extensions/adaptive-model-router/examples/provider-profiles.md`
+
+其中：
+
+- `full-config.json5` 偏“完整参数说明模板”
+- `provider-profiles.md` 偏“按 provider 选型的研究型案例库”
 
 建议使用方式：
 

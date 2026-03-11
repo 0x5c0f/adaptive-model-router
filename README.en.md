@@ -134,8 +134,10 @@ The Chinese README contains the full inline examples for these profiles.
 The fully annotated config example lives here:
 
 - `extensions/adaptive-model-router/examples/full-config.json5`
+- `extensions/adaptive-model-router/examples/provider-profiles.md`
 
-Use that file if you want every public config key documented inline.
+Use `full-config.json5` when you want every public config key documented inline.
+Use `provider-profiles.md` when you want research-oriented provider selection presets.
 
 ## Main Config Areas
 

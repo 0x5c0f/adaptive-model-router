@@ -225,6 +225,15 @@
             // lanes 只负责声明“这类请求最终应该路由到哪个 provider/model”。
             // 它不会单独发请求，也不会单独鉴权。
             // 实际调用时仍然复用你当前 OpenClaw 已配置好的 provider 与 API key。
+            //
+            // 这里还有一个很重要的关系：
+            // - 系统会先判定 lane（low / medium / high）
+            // - 再判定 policy（quality / balanced / cost / latency）
+            // - 最后才从 lanes[lane][policy] 里选真实候选模型
+            //
+            // 也就是说：
+            // - 简单问题通常先落到 low
+            // - 然后再从 low 下的四种 policy 目标里选一个
             low: {
               quality: {
                 // low lane 下走质量优先时使用的主模型。
