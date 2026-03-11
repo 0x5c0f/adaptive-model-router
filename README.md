@@ -37,6 +37,26 @@ Adaptive per-request model router plugin for **OpenClaw**.
 - 可选本地 learned router，从审计日志中持续学习
 - 审计日志、计数器、评估、训练、校准命令
 
+## 关于 `longContext` 的理解
+
+`modelCatalog.longContext` 容易被误解。
+
+这里更适合把它理解成：
+
+- 这个模型是否推荐承接长会话、长日志、长文档请求
+
+而不是：
+
+- 厂商官方最大上下文窗口的逐字镜像
+
+也就是说：
+
+- 官方规格可能写这个模型支持很大的上下文窗口
+- 但在你的生产路由策略里，你仍然可以把它标成 `longContext: false`
+- 目的是避免长会话长期压在低档、低成本模型上
+
+所以 `longContext` 是路由策略元数据，不只是规格说明。
+
 ## 安装
 
 ### 本地扩展方式
@@ -897,6 +917,105 @@ openclaw router audit --type route_decision
 
 - 如果 `remoteJudge.endpoint` 指向 OpenAI 兼容接口，`remoteJudge.model` 要写那个接口实际接受的模型名
 - 如果真实对话是通过 OpenRouter 跑的，`lanes` 里仍然可以写 `openrouter/...`
+
+## `remoteJudge.endpoint`、`apiKey`、`apiKeyEnv` 应该怎么写
+
+这几个字段也很容易混淆。
+
+### `remoteJudge.endpoint`
+
+这里通常应该写“完整的 OpenAI 兼容接口地址”，而不是只写到根路径。
+
+更常见的正确形式是：
+
+```jsonc
+{
+  "remoteJudge": {
+    "endpoint": "https://example.com/v1/chat/completions"
+  }
+}
+```
+
+而不是：
+
+```jsonc
+{
+  "remoteJudge": {
+    "endpoint": "https://example.com/v1"
+  }
+}
+```
+
+当前插件会直接对 `remoteJudge.endpoint` 发起 `POST` 请求，所以如果服务端要求完整的 `chat/completions` 路径，你只写 `/v1` 往往会得到 `http_404`。
+
+### `remoteJudge.apiKey`
+
+这是直接内联 API Key 的方式。例如：
+
+```jsonc
+{
+  "remoteJudge": {
+    "apiKey": "${OPENCLAW_MODEL_ROUTER_JUDGE_API_KEY}"
+  }
+}
+```
+
+这走的是 OpenClaw 配置里的环境变量替换语义。
+
+### `remoteJudge.apiKeyEnv`
+
+这不是 `${VAR}` 形式的替换字符串，而是“环境变量名本身”。
+
+正确写法是：
+
+```jsonc
+{
+  "remoteJudge": {
+    "apiKeyEnv": "OPENCLAW_MODEL_ROUTER_JUDGE_API_KEY"
+  }
+}
+```
+
+不是：
+
+```jsonc
+{
+  "remoteJudge": {
+    "apiKeyEnv": "${OPENCLAW_MODEL_ROUTER_JUDGE_API_KEY}"
+  }
+}
+```
+
+原因是当前插件会把 `apiKeyEnv` 当作变量名，再去读 `process.env[apiKeyEnv]`。
+
+### Key 放在哪里
+
+如果 Gateway 作为服务运行，推荐把 key 放到：
+
+```bash
+~/.openclaw/.env
+```
+
+例如：
+
+```bash
+OPENCLAW_MODEL_ROUTER_JUDGE_API_KEY=your-secret-key
+```
+
+然后在配置里写：
+
+```jsonc
+{
+  "remoteJudge": {
+    "enabled": true,
+    "endpoint": "https://example.com/v1/chat/completions",
+    "apiKeyEnv": "OPENCLAW_MODEL_ROUTER_JUDGE_API_KEY",
+    "model": "openai/gpt-4o-mini"
+  }
+}
+```
+
+修改 `~/.openclaw/.env` 后，需要重启 Gateway，运行中的进程才会读到新的环境变量。
 
 ## 这些功能之间有什么影响
 

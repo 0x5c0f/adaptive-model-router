@@ -268,6 +268,18 @@ The most important `modelCatalog` fields fall into two groups:
   - `cacheReadUsdPer1m`
   - `cacheWriteUsdPer1m`
 
+`longContext` is easy to misunderstand.
+
+Here it should usually be read as:
+
+- whether this model is recommended to carry long-running chat sessions, large logs, or long documents
+
+not as:
+
+- a literal mirror of the provider's maximum official context window
+
+That means a model can have a large official context window and still be marked `longContext: false` in your production routing policy if you do not want long sessions to stay on that low-cost tier.
+
 `reasoningLevel` is not just descriptive metadata.
 
 Its real job is:
@@ -297,6 +309,27 @@ So unknown does not mean "treat it as low" or "treat it as high".
 It means:
 
 - this specific capability filter has no explicit metadata to apply
+
+## `remoteJudge.endpoint`, `apiKey`, and `apiKeyEnv`
+
+These fields are also easy to confuse.
+
+- `remoteJudge.endpoint`
+  - should usually be the full OpenAI-compatible request URL
+  - for example: `https://example.com/v1/chat/completions`
+  - not just `https://example.com/v1`
+
+- `remoteJudge.apiKey`
+  - is the actual API key value
+  - if you want OpenClaw config-time env substitution, you can write:
+    - `"apiKey": "${OPENCLAW_MODEL_ROUTER_JUDGE_API_KEY}"`
+
+- `remoteJudge.apiKeyEnv`
+  - is the env var name itself
+  - correct: `"apiKeyEnv": "OPENCLAW_MODEL_ROUTER_JUDGE_API_KEY"`
+  - incorrect: `"apiKeyEnv": "${OPENCLAW_MODEL_ROUTER_JUDGE_API_KEY}"`
+
+If the Gateway runs as a service, put the key in `~/.openclaw/.env` and restart the Gateway after editing that file.
 
 ## Useful Commands
 

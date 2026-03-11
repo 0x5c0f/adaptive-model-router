@@ -14,6 +14,8 @@
 - `policies.default` 只是切换默认风格，真正的候选分层主要由 `lanes` 决定
 - 如果某家 provider 的官方价格或模型命名变化很快，优先相信该 provider 的最新官方文档
 - 对 OpenRouter、Vercel AI Gateway 这类网关，建议更看重稳定的模型引用和可复制性，价格字段可以晚一点再补
+- 这里的 `modelCatalog.longContext` 表示“是否推荐让这个模型承接长会话/长文档请求”
+- 它是路由策略元数据，不是对厂商官方最大上下文窗口的逐字镜像
 
 ## 推荐的正式生产配置
 
@@ -241,30 +243,35 @@
     "openai/gpt-4o-mini": {
       "structuredOutput": true,
       "reasoningLevel": "low",
+      "longContext": false,
       "inputUsdPer1m": 0.15,
       "outputUsdPer1m": 0.6
     },
     "openai/gpt-4.1-mini": {
       "structuredOutput": true,
       "reasoningLevel": "medium",
+      "longContext": false,
       "inputUsdPer1m": 0.4,
       "outputUsdPer1m": 1.6
     },
     "openai/gpt-5-mini": {
       "structuredOutput": true,
       "reasoningLevel": "medium",
+      "longContext": true,
       "inputUsdPer1m": 0.25,
       "outputUsdPer1m": 2
     },
     "openai/gpt-5": {
       "structuredOutput": true,
       "reasoningLevel": "high",
+      "longContext": true,
       "inputUsdPer1m": 1.25,
       "outputUsdPer1m": 10
     },
     "openai/gpt-5.1": {
       "structuredOutput": true,
       "reasoningLevel": "high",
+      "longContext": true,
       "inputUsdPer1m": 1.25,
       "outputUsdPer1m": 10
     }
@@ -316,14 +323,17 @@
   },
   "modelCatalog": {
     "anthropic/claude-haiku-4-5": {
+      "longContext": false,
       "reasoningLevel": "low",
       "notes": "lowest-cost Claude tier in current OpenClaw naming"
     },
     "anthropic/claude-sonnet-4-6": {
+      "longContext": true,
       "reasoningLevel": "medium",
       "notes": "best general Claude tier"
     },
     "anthropic/claude-opus-4-6": {
+      "longContext": true,
       "reasoningLevel": "high",
       "notes": "highest-capability Claude tier"
     }
@@ -371,15 +381,18 @@
   "modelCatalog": {
     "google/gemini-2.5-flash-lite": {
       "structuredOutput": true,
-      "reasoningLevel": "low"
+      "reasoningLevel": "low",
+      "longContext": false
     },
     "google/gemini-2.5-flash": {
       "structuredOutput": true,
-      "reasoningLevel": "medium"
+      "reasoningLevel": "medium",
+      "longContext": true
     },
     "google/gemini-2.5-pro": {
       "structuredOutput": true,
-      "reasoningLevel": "high"
+      "reasoningLevel": "high",
+      "longContext": true
     }
   }
 }
@@ -429,7 +442,7 @@
   },
   "modelCatalog": {
     "moonshot/kimi-k2-turbo-preview": {
-      "longContext": true,
+      "longContext": false,
       "reasoningLevel": "medium"
     },
     "moonshot/kimi-k2.5": {
@@ -487,10 +500,12 @@
   },
   "modelCatalog": {
     "minimax/MiniMax-M2.5": {
+      "longContext": true,
       "reasoningLevel": "high",
       "notes": "main MiniMax coding/reasoning tier"
     },
     "minimax/MiniMax-M2.5-highspeed": {
+      "longContext": false,
       "reasoningLevel": "high",
       "notes": "speed-oriented MiniMax tier; verify exact pricing on your endpoint"
     }
@@ -536,13 +551,13 @@
     }
   },
   "modelCatalog": {
-    "openrouter/openai/gpt-4o-mini": { "structuredOutput": true, "reasoningLevel": "low" },
-    "openrouter/google/gemini-2.5-flash-lite": { "reasoningLevel": "low" },
-    "openrouter/google/gemini-2.5-flash": { "structuredOutput": true, "reasoningLevel": "medium" },
-    "openrouter/openai/gpt-5-mini": { "structuredOutput": true, "reasoningLevel": "medium" },
-    "openrouter/openai/gpt-5.1": { "structuredOutput": true, "reasoningLevel": "high" },
-    "openrouter/anthropic/claude-sonnet-4-6": { "reasoningLevel": "medium" },
-    "openrouter/anthropic/claude-opus-4-6": { "reasoningLevel": "high" }
+    "openrouter/openai/gpt-4o-mini": { "structuredOutput": true, "reasoningLevel": "low", "longContext": false },
+    "openrouter/google/gemini-2.5-flash-lite": { "reasoningLevel": "low", "longContext": false },
+    "openrouter/google/gemini-2.5-flash": { "structuredOutput": true, "reasoningLevel": "medium", "longContext": true },
+    "openrouter/openai/gpt-5-mini": { "structuredOutput": true, "reasoningLevel": "medium", "longContext": true },
+    "openrouter/openai/gpt-5.1": { "structuredOutput": true, "reasoningLevel": "high", "longContext": true },
+    "openrouter/anthropic/claude-sonnet-4-6": { "reasoningLevel": "medium", "longContext": true },
+    "openrouter/anthropic/claude-opus-4-6": { "reasoningLevel": "high", "longContext": true }
   }
 }
 ```
@@ -585,13 +600,13 @@
     }
   },
   "modelCatalog": {
-    "vercel-ai-gateway/openai/gpt-4o-mini": { "structuredOutput": true, "reasoningLevel": "low" },
-    "vercel-ai-gateway/google/gemini-2.5-flash-lite": { "reasoningLevel": "low" },
-    "vercel-ai-gateway/google/gemini-2.5-flash": { "structuredOutput": true, "reasoningLevel": "medium" },
-    "vercel-ai-gateway/openai/gpt-5-mini": { "structuredOutput": true, "reasoningLevel": "medium" },
-    "vercel-ai-gateway/openai/gpt-5.4": { "structuredOutput": true, "reasoningLevel": "high" },
-    "vercel-ai-gateway/anthropic/claude-sonnet-4.6": { "reasoningLevel": "medium" },
-    "vercel-ai-gateway/anthropic/claude-opus-4.6": { "reasoningLevel": "high" }
+    "vercel-ai-gateway/openai/gpt-4o-mini": { "structuredOutput": true, "reasoningLevel": "low", "longContext": false },
+    "vercel-ai-gateway/google/gemini-2.5-flash-lite": { "reasoningLevel": "low", "longContext": false },
+    "vercel-ai-gateway/google/gemini-2.5-flash": { "structuredOutput": true, "reasoningLevel": "medium", "longContext": true },
+    "vercel-ai-gateway/openai/gpt-5-mini": { "structuredOutput": true, "reasoningLevel": "medium", "longContext": true },
+    "vercel-ai-gateway/openai/gpt-5.4": { "structuredOutput": true, "reasoningLevel": "high", "longContext": true },
+    "vercel-ai-gateway/anthropic/claude-sonnet-4.6": { "reasoningLevel": "medium", "longContext": true },
+    "vercel-ai-gateway/anthropic/claude-opus-4.6": { "reasoningLevel": "high", "longContext": true }
   }
 }
 ```

@@ -316,7 +316,11 @@
               // 是否支持结构化输出。
               structuredOutput: true,
 
-              // 是否适合长上下文。
+              // 是否推荐承接长会话、长日志、长文档请求。
+              // 这里是路由策略元数据，不是对厂商最大上下文窗口的逐字镜像。
+              // 也就是说，某个模型即使官方上下文窗口不小，
+              // 你仍然可以在生产策略里把它标成 false，
+              // 用来避免长会话长期压在低档模型上。
               longContext: false,
 
               // 该模型的推理能力等级。
@@ -418,13 +422,30 @@
             enabled: false,
 
             // OpenAI 兼容接口地址。
+            // 一般应该写完整的请求路径，而不是只写服务根路径。
+            // 例如：
+            // https://example.com/v1/chat/completions
+            //
+            // 当前插件会直接对这个 endpoint 发 POST 请求。
+            // 如果服务端要求完整的 chat/completions 路径，而这里只写到 /v1，
+            // 很可能会得到 http_404。
             endpoint: "",
 
             // 直接内联 API Key。
             // 一般不推荐，生产更建议用环境变量。
+            // 如果你要用 OpenClaw 的配置变量替换语义，可以写成：
+            // apiKey: "${OPENCLAW_MODEL_ROUTER_JUDGE_API_KEY}"
             apiKey: "",
 
             // 从哪个环境变量读取 API Key。
+            // 注意：这里写的是“环境变量名本身”，不是 ${VAR} 替换表达式。
+            // 正确示例：
+            // apiKeyEnv: "OPENCLAW_MODEL_ROUTER_JUDGE_API_KEY"
+            // 错误示例：
+            // apiKeyEnv: "${OPENCLAW_MODEL_ROUTER_JUDGE_API_KEY}"
+            //
+            // 如果 Gateway 作为服务运行，推荐把这个变量放到：
+            // ~/.openclaw/.env
             apiKeyEnv: "OPENCLAW_MODEL_ROUTER_JUDGE_API_KEY",
 
             // 远程复判使用的模型。
