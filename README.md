@@ -471,6 +471,99 @@ openclaw router audit --type route_decision
 
 所以对已存在模型条目做修改时，更稳妥的写法是把你仍然需要保留的字段一起写出来。
 
+## `modelCatalog` 和 `lanes` 是什么关系
+
+它们不是同一个东西，但通常应该配套看：
+
+- `lanes`
+  - 定义“这一档、这一种 policy 最终应该尝试哪些模型”
+  - 它决定真实候选模型列表
+
+- `modelCatalog`
+  - 定义“这些模型各自具备什么能力和价格信息”
+  - 它本身不产生候选模型，只给候选模型补充元数据
+
+可以把它们理解成：
+
+- `lanes` 负责“选谁”
+- `modelCatalog` 负责“这个模型有什么能力、价格大概多少”
+
+实际运行时，两者的关系是：
+
+- 如果 `lanes` 里引用了某个模型，而 `modelCatalog` 里没有它
+  - 路由仍然可以正常工作
+  - 但能力过滤会少掉这条模型的显式元数据
+  - 美元预算估算也拿不到这条模型的价格信息
+
+- 如果 `modelCatalog` 里定义了某个模型，但 `lanes` 从来没有引用它
+  - 这条元数据通常不会参与当前路由
+  - 更像是预留信息或未来候选
+
+所以最实用的理解是：
+
+- `lanes` 是必需的主配置
+- `modelCatalog` 是增强配置
+- 但如果你启用了能力过滤、长上下文判断、结构化输出判断、美元预算护栏，`modelCatalog` 最好和 `lanes` 里实际出现的模型保持一致
+- 如果你没有显式配置 `modelCatalog`，插件会先使用内置默认 `modelCatalog`
+- 但这份默认表只覆盖插件内置推荐的那组默认模型；如果你把 `lanes` 改成自己的模型引用，而 `modelCatalog` 没同步补齐，这些模型的能力/价格信息就会变成“未知”
+
+`modelCatalog` 里目前最重要的字段有两类：
+
+- 能力元数据
+  - `structuredOutput`
+  - `longContext`
+  - `reasoningLevel`
+
+- 价格元数据
+  - `inputUsdPer1m`
+  - `outputUsdPer1m`
+  - `cacheReadUsdPer1m`
+  - `cacheWriteUsdPer1m`
+
+其中 `reasoningLevel` 不是展示字段，也不是“让模型自动切到 high lane”的开关。
+
+它的真实作用是：
+
+- 当插件判断当前请求 `needsDeepReasoning = true` 时
+- 如果某个候选模型在 `modelCatalog` 里显式标成 `reasoningLevel: "low"`
+- 这个候选就会在能力过滤阶段被优先排除
+
+按当前实现，`reasoningLevel` 可选值仍然是：
+
+- `low`
+- `medium`
+- `high`
+
+可以把它理解成：
+
+- `low`: 不适合深度推理型请求
+- `medium`: 可以作为一般推理任务候选
+- `high`: 适合更复杂推理任务
+
+所以 `modelCatalog` 不是单纯“给 lanes 配价格”，而是：
+
+- `lanes` 决定候选是谁
+- `modelCatalog` 决定这些候选里谁更适合结构化输出、长上下文、深度推理，以及它们的大致价格
+
+## `reasoningLevel` 未知时会怎样
+
+如果某个实际候选模型没有出现在 `modelCatalog` 里，或者这条记录里没有写 `reasoningLevel`，当前实现不会自动猜测它的推理等级。
+
+这时系统行为是：
+
+- prompt 侧仍然会照常判断这条请求是否 `needsDeepReasoning`
+- 这个信号仍然会参与本地打分和 lane 分类
+- 但在候选模型能力过滤阶段，不会因为 “unknown reasoningLevel” 把该模型筛掉
+
+也就是说，未知 `reasoningLevel` 的效果不是“按 low 处理”，也不是“按 high 处理”，而是：
+
+- 不参与这一条能力过滤判断
+
+因此：
+
+- 如果你希望深度推理请求尽量避开某些弱模型
+- 就需要在 `modelCatalog` 里为这些实际候选模型显式补上 `reasoningLevel`
+
 ## `policies.default` 是什么
 
 `policies.default` 是默认路由策略。

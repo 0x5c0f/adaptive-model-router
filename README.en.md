@@ -226,6 +226,76 @@ Two more object-based settings are easy to misread:
   - but once a key is present, the current implementation behaves more like rebuilding that record than deep-merging its fields
   - if you provide only part of an existing default model entry, unspecified fields do not keep the old default values for that same entry
 
+## How `modelCatalog` relates to `lanes`
+
+They are related, but they are not the same layer:
+
+- `lanes`
+  - defines which models are actually tried for each lane and policy
+  - this is the real candidate list
+
+- `modelCatalog`
+  - defines capability and optional pricing metadata for model refs
+  - it does not create candidates by itself
+
+In practice:
+
+- if `lanes` references a model that does not exist in `modelCatalog`
+  - routing still works
+  - but capability filtering has less explicit metadata to work with
+  - USD budget estimation also lacks pricing for that model
+
+- if `modelCatalog` defines a model that is never referenced by `lanes`
+  - that metadata usually stays unused for the current routing setup
+
+- if you do not configure `modelCatalog` explicitly
+  - the plugin starts from its built-in default catalog
+  - but that default catalog only covers the plugin's built-in recommended default model refs
+  - if your `lanes` use different model refs, those models can end up with unknown capability and pricing metadata
+
+The most important `modelCatalog` fields fall into two groups:
+
+- capability metadata
+  - `structuredOutput`
+  - `longContext`
+  - `reasoningLevel`
+
+- pricing metadata
+  - `inputUsdPer1m`
+  - `outputUsdPer1m`
+  - `cacheReadUsdPer1m`
+  - `cacheWriteUsdPer1m`
+
+`reasoningLevel` is not just descriptive metadata.
+
+Its real job is:
+
+- when the plugin infers `needsDeepReasoning = true`
+- a candidate explicitly marked as `reasoningLevel: "low"`
+- can be filtered out during capability filtering
+
+Current values are:
+
+- `low`
+- `medium`
+- `high`
+
+## What happens when `reasoningLevel` is unknown
+
+If a real candidate model is missing from `modelCatalog`, or its entry does not define `reasoningLevel`, the plugin does not try to infer that reasoning level automatically.
+
+In that case:
+
+- the prompt can still be classified as `needsDeepReasoning`
+- that signal still affects local scoring and lane classification
+- but the candidate is not filtered out on the basis of an unknown `reasoningLevel`
+
+So unknown does not mean "treat it as low" or "treat it as high".
+
+It means:
+
+- this specific capability filter has no explicit metadata to apply
+
 ## Useful Commands
 
 ```bash
