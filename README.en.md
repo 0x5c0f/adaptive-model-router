@@ -46,6 +46,12 @@ mkdir -p ~/.openclaw/extensions
 cp -R extensions/adaptive-model-router ~/.openclaw/extensions/adaptive-model-router
 ```
 
+Notes:
+
+- the move to `plugin-sdk` changes the plugin's internal code and imports
+- it does not change how this plugin is installed as a standalone local plugin
+- keep using the same flow: copy it into `~/.openclaw/extensions/adaptive-model-router` and enable it from `openclaw.json`
+
 Restart the Gateway after updating config.
 
 ### Develop in the source repo

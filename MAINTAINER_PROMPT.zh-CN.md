@@ -8,7 +8,8 @@
 
 - 插件名：`adaptive-model-router`
 - 包名：`@openclaw/adaptive-model-router`
-- 当前冻结版本：`v2026.3.10-r1`
+- 当前冻结主版本：`v2026.3.10-r1`
+- 当前额外归档快照：`2026.3.24`
 - 插件目录：`extensions/adaptive-model-router`
 - 实际运行目录通常是：`~/.openclaw/extensions/adaptive-model-router`
 
@@ -54,6 +55,7 @@
 
 当前插件已具备以下能力，请在此基础上继续，而不是重复实现：
 
+- 已从旧的 extension-api 形态迁移到当前 plugin-sdk 兼容入口模式
 - lane 路由：`low / medium / high`
 - policy 路由：`quality / balanced / cost / latency`
 - 按 `agent / channel / trigger` 覆盖默认策略
@@ -86,6 +88,11 @@
 5. `index.ts` 中的默认值只是建议与兜底，不应替代生产配置
 6. 文档主示例使用 `openai/...` 风格模型引用，与当前默认推荐值保持一致
 7. 如果实际部署是 OpenRouter、Azure 或其他 provider，只在案例中说明如何替换 `provider/model`
+8. 开发目录和真实运行目录必须分开对待：
+   - 改动只在 `extensions/adaptive-model-router/**`
+   - 真实测试前先同步到 `~/.openclaw/extensions/adaptive-model-router`
+   - 真实测试必须在 `~/.openclaw` 环境进行
+9. 启停 Gateway 时优先使用 `openclaw gateway restart/status` 等命令，不要直接 `kill`
 
 ## 当前文档约定
 
@@ -112,6 +119,7 @@
 - `policies.default` 是默认 policy，不是默认 lane
 - `agentDefaults` / `channelDefaults` 的 key 是运行时环境里的实际 id
 - `remoteJudge` 是可选外部边界复判层，不是主路由器
+- 当前默认推荐的 `remoteJudge` 平衡窗口是 `0.55 ~ 0.80`
 - `learnedRouter` 是本地轻量边界修正器，不是 embedding 服务
 - `budget` 分为“高档请求配额”和“美元预算”两种机制
 - 美元预算依赖 `modelCatalog` 的价格字段
@@ -134,6 +142,17 @@
 7. health + candidate selection
 
 修改任何其中一层时，必须考虑对后续层的影响。
+
+## 当前实现与兼容性状态
+
+后续修改前请先记住这几点：
+
+- 当前插件已经完成 `extension-api -> plugin-sdk` 迁移方向收口
+- 生产代码里不要重新引入：
+  - `openclaw/extension-api`
+  - `openclaw/plugin-sdk/compat`
+- 当前真实环境已经验证过 low / medium / high 三档路由可正常命中
+- 如果未来要继续调整插件入口写法，必须先确认真实 `~/.openclaw` 全局插件环境仍能稳定加载
 
 ## 代码风格与结构要求
 
@@ -170,6 +189,8 @@ COREPACK_HOME=/tmp/corepack corepack pnpm vitest run extensions/adaptive-model-r
 
 如需真实验证，请优先：
 
+- 先把 `extensions/adaptive-model-router/` 同步到 `~/.openclaw/extensions/adaptive-model-router/`
+- 从真实 `~/.openclaw` 环境执行
 - 使用 `tmux + openclaw tui`
 - 使用低成本、短 prompt
 - 但测试 prompt 不要每次都一样
@@ -187,6 +208,15 @@ COREPACK_HOME=/tmp/corepack corepack pnpm vitest run extensions/adaptive-model-r
 - 为准
 
 不要只看界面 footer。
+
+如果需要重启服务：
+
+```bash
+openclaw gateway restart
+openclaw gateway status
+```
+
+不要直接用 `kill` 作为默认管理方式。
 
 ## 成本控制要求
 
@@ -235,6 +265,6 @@ COREPACK_HOME=/tmp/corepack corepack pnpm vitest run extensions/adaptive-model-r
 - 这是 `adaptive-model-router` 的后续维护任务
 - 它是独立插件
 - 只能修改 `extensions/adaptive-model-router/**`
-- 如需验证，先跑定向测试，再按需做低成本真实回归
+- 如需验证，先跑定向测试，再同步到 `~/.openclaw` 做低成本真实回归
 
 然后再继续工作。

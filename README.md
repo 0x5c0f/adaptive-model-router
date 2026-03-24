@@ -66,6 +66,12 @@ mkdir -p ~/.openclaw/extensions
 cp -R extensions/adaptive-model-router ~/.openclaw/extensions/adaptive-model-router
 ```
 
+说明：
+
+- 迁移到 `plugin-sdk` 影响的是插件内部代码与导入方式
+- 不改变这个插件作为本地独立扩展的安装方式
+- 现在仍然按“复制到 `~/.openclaw/extensions/adaptive-model-router`，然后在 `openclaw.json` 中启用”的方式安装即可
+
 修改配置后重启 Gateway。
 
 ### 在源码仓库中开发
