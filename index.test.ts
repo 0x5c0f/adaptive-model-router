@@ -2,9 +2,9 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { Command } from "commander";
-import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
+import type { OpenClawPluginApi } from "openclaw/plugin-sdk/plugin-entry";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import registerRouter, {
+import {
   buildShadowComparisons,
   buildLearnedRouterModel,
   calibrateAuditLog,
@@ -18,6 +18,7 @@ import registerRouter, {
   pickEligibleModelRef,
   shouldSkipRoutingForContext,
   queryAuditLog,
+  register,
   summarizeAuditLog,
 } from "./index.js";
 
@@ -98,7 +99,7 @@ async function createBeforeModelResolveHook(params: {
   api.on = (name, handler) => {
     hooks[name] = handler as (...args: unknown[]) => unknown;
   };
-  registerRouter(api);
+  register(api);
   return hooks.before_model_resolve as (event: { prompt: string }, ctx?: Record<string, unknown>) => Promise<unknown>;
 }
 
@@ -114,7 +115,7 @@ async function createPluginHarness(params: {
   api.on = (name, handler) => {
     hooks[name] = handler as (...args: unknown[]) => unknown;
   };
-  registerRouter(api);
+  register(api);
   return { hooks };
 }
 
@@ -133,7 +134,7 @@ async function createRouterCli(params: {
       }) => void | Promise<void>
     >;
   };
-  registerRouter(api);
+  register(api);
   const program = new Command();
   for (const registrar of api.__cliRegistrars) {
     await registrar({
@@ -1670,7 +1671,7 @@ function registerConfig(overrides: Record<string, unknown> = {}): Record<string,
       timeoutMs: 4000,
       maxPromptChars: 1200,
       minConfidence: 0.55,
-      maxConfidence: 0.72,
+      maxConfidence: 0.80,
       maxOutputTokens: 120,
       headers: {},
     },

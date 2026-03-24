@@ -1017,6 +1017,56 @@ OPENCLAW_MODEL_ROUTER_JUDGE_API_KEY=your-secret-key
 
 修改 `~/.openclaw/.env` 后，需要重启 Gateway，运行中的进程才会读到新的环境变量。
 
+## `remoteJudge.minConfidence` 和 `maxConfidence` 是做什么的
+
+这两个参数控制的不是“远程模型的置信度”，而是：
+
+- 本地路由结果在什么置信度区间内，才允许交给 `remoteJudge` 再判一次
+
+当前实现是：
+
+- 如果本地 `confidence < minConfidence`
+  - 不触发 `remoteJudge`
+- 如果本地 `confidence > maxConfidence`
+  - 也不触发 `remoteJudge`
+- 只有当本地 `confidence` 落在这个区间里时
+  - 才会发起远程复判
+
+所以它本质上是一个“远程复判覆盖范围”的阈值开关。
+
+更实用的理解是：
+
+- 区间越窄
+  - 越偏向“只让远程处理边界样本”
+- 区间越宽
+  - 越偏向“让远程更多介入主路由”
+
+推荐这样用：
+
+- 默认平衡模式
+  - `minConfidence: 0.55`
+  - `maxConfidence: 0.80`
+  - 这是当前更适合长期使用的默认思路，本地判定负责大多数明显样本，远程补边界样本和一部分中间样本
+
+- 更严格的边界样本模式
+  - `minConfidence: 0.55`
+  - `maxConfidence: 0.72`
+  - 适合你已经比较信任本地规则，只想让远程处理更窄的一段边界样本
+
+- 全量测试模式
+  - `minConfidence: 0`
+  - `maxConfidence: 1`
+  - 这会让几乎所有普通请求都走 `remoteJudge`
+  - 适合验证链路是否打通，不适合长期生产使用
+
+还要注意：
+
+- 即使设成 `0 ~ 1`
+  - `force:*` 这类强制路由也不会走远程复判
+- 如果你把 `signals` 和 `forceLanePatterns` 全部清空
+  - 本地分类会明显变保守
+  - 这时 `remoteJudge` 的影响会变大
+
 ## 这些功能之间有什么影响
 
 当前决策顺序大致是：

@@ -359,7 +359,8 @@ Recommended usage:
 
 - keep it disabled until local routing is stable
 - use a cheap fast classifier model
-- start with a narrow confidence window such as `0.55 - 0.72`
+- use `0.55 - 0.80` as the default balanced window
+- tighten to `0.55 - 0.72` only when you already trust local routing and want a narrower borderline slice
 - point it at the same provider family you already trust operationally
 
 ### Learned Router

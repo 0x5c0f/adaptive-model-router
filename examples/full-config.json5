@@ -451,6 +451,18 @@
             // 远程复判使用的模型。
             // 注意：这里应该写成 remoteJudge.endpoint 所接受的模型名，
             // 它不一定要和 lanes 中真实对话使用的 provider/model 写法完全一致。
+            //
+            // 典型模型案例：
+            // - 直连或标准 OpenAI 兼容接口：
+            //   model: "openai/gpt-4o-mini"
+            // - 如果你的网关接受 OpenRouter 风格模型名：
+            //   model: "openrouter/openai/gpt-4o-mini"
+            // - 如果只是做低成本链路测试：
+            //   model: "openai/gpt-4o-mini"
+            //
+            // 建议 remoteJudge 先用小模型：
+            // - 复判的目标是补边界分类，不是替代主模型执行
+            // - 因此优先选择便宜、稳定、JSON 输出可靠的模型更合适
             model: "openai/gpt-4o-mini",
 
             // 请求超时，单位毫秒。
@@ -459,10 +471,35 @@
             // 发给远程复判器的 prompt 最长截断长度。
             maxPromptChars: 1200,
 
-            // 只有本地 confidence 落在这个区间内才会触发 remote judge。
-            // 这说明它不是主分类器，而是边界样本的补充层。
+            // 只有当“本地路由结果”的 confidence 落在这个区间内时，
+            // 才会触发 remote judge。
+            //
+            // 更准确地说：
+            // - local confidence < minConfidence -> 不触发
+            // - local confidence > maxConfidence -> 不触发
+            // - 只有落在 [minConfidence, maxConfidence] 内才会远程复判
+            //
+            // 这两个值控制的是“remoteJudge 覆盖范围”，不是远程模型自己的置信度。
+            //
+            // 推荐理解：
+            // - 0.55 ~ 0.80：默认平衡模式，适合大多数长期使用场景
+            // - 0.55 ~ 0.72：更严格的边界样本模式
+            // - 0 ~ 1：全量测试模式，几乎所有普通请求都走 remoteJudge
+            //
+            // 不建议长期生产直接使用 0 ~ 1，因为那会让远程复判过度介入主路由。
+            //
+            // 典型配比案例：
+            // - 默认平衡模式：
+            //   minConfidence: 0.55
+            //   maxConfidence: 0.80
+            // - 严格边界模式：
+            //   minConfidence: 0.55
+            //   maxConfidence: 0.72
+            // - 全量链路测试模式：
+            //   minConfidence: 0
+            //   maxConfidence: 1
             minConfidence: 0.55,
-            maxConfidence: 0.72,
+            maxConfidence: 0.80,
 
             // 远程复判器最大输出 token。
             maxOutputTokens: 120,

@@ -331,6 +331,41 @@ These fields are also easy to confuse.
 
 If the Gateway runs as a service, put the key in `~/.openclaw/.env` and restart the Gateway after editing that file.
 
+## `remoteJudge.minConfidence` and `maxConfidence`
+
+These two fields do not describe the remote model's confidence.
+
+They describe when the local decision is eligible for remote re-judging:
+
+- if local `confidence < minConfidence`, skip `remoteJudge`
+- if local `confidence > maxConfidence`, skip `remoteJudge`
+- only decisions inside that interval trigger remote re-classification
+
+So these fields are really a control for remote-judge coverage:
+
+- narrower range
+  - remote judge only handles borderline cases
+- wider range
+  - remote judge participates in more of the main routing path
+
+Recommended patterns:
+
+- default balanced mode
+  - `minConfidence: 0.55`
+  - `maxConfidence: 0.80`
+  - this is the current default and a better long-term balance for most setups
+
+- stricter borderline-only mode
+  - `minConfidence: 0.55`
+  - `maxConfidence: 0.72`
+  - useful when you already trust local rules and only want remote help on a narrower borderline slice
+
+- full-chain test mode
+  - `minConfidence: 0`
+  - `maxConfidence: 1`
+  - almost every normal request goes through `remoteJudge`
+  - good for integration testing, not ideal as a long-term production setting
+
 ## Useful Commands
 
 ```bash

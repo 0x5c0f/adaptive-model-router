@@ -1,4 +1,4 @@
-import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
+import type { OpenClawPluginApi } from "openclaw/plugin-sdk/plugin-entry";
 import type {
   AgentModelConfigValue,
   LaneConfig,
@@ -132,7 +132,7 @@ export const DEFAULT_CONFIG: RouterConfig = {
     timeoutMs: 4000,
     maxPromptChars: 1200,
     minConfidence: 0.55,
-    maxConfidence: 0.72,
+    maxConfidence: 0.8,
     maxOutputTokens: 120,
     headers: {},
   },

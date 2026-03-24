@@ -1,6 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
+import type { OpenClawPluginApi } from "openclaw/plugin-sdk/plugin-entry";
 import { DEFAULT_CONFIG, laneRank, mergeConfig, resolveEffectiveConfig } from "./src/config.js";
 import { applyLearnedRouterModel, buildLearnedRouterModel, emptyLearnedRouterModel } from "./src/learned-router.js";
 import {
@@ -1132,7 +1132,7 @@ async function applySessionStickiness(
   return { ...decision, lane, stickyApplied };
 }
 
-export default function register(api: OpenClawPluginApi): void {
+export function register(api: OpenClawPluginApi): void {
   api.registerCli(
     ({ program }) => {
       const router = program.command("router").description("Adaptive model router diagnostics");
@@ -1595,3 +1595,14 @@ export default function register(api: OpenClawPluginApi): void {
     { priority: 1000 },
   );
 }
+
+function definePluginEntry<T extends Record<string, unknown>>(entry: T): T {
+  return entry;
+}
+
+export default definePluginEntry({
+  id: "adaptive-model-router",
+  name: "Adaptive Model Router",
+  description: "Per-request model routing with lane, policy, capability filtering, and session stickiness.",
+  register,
+});
