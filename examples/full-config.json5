@@ -238,7 +238,15 @@
               quality: {
                 // low lane 下走质量优先时使用的主模型。
                 primary: "openai/gpt-5-mini",
-                // 主模型不可用时的回退候选，按顺序尝试。
+                // 主模型不可用时的回退候选，支持多个，并按顺序参与候选选择。
+                // 注意：这里不是同一轮 API 请求失败后的自动重试链。
+                // 插件在 before_model_resolve 阶段只能返回一个最终模型；
+                // 如果 primary 真正发起请求后才失败，后续是否继续重试，
+                // 取决于 OpenClaw 自身的模型 fallback 机制，而不是这里的数组。
+                // 当前通常只有这些情况才会切到 fallback：
+                // 1. primary 被 modelCatalog 能力过滤掉
+                // 2. primary 因上一轮失败处于 cooldown
+                // 3. primary 和前面的 fallback 都不满足条件，继续按顺序尝试后面的候选
                 // 如果显式写成 []，表示这一档不要任何 fallback。
                 fallbacks: ["openai/gpt-4o-mini"],
               },
@@ -309,6 +317,9 @@
             // - modelCatalog 只给这些模型补充能力/价格元数据
             // - 如果 lanes 引用了某个模型，但这里没写它，路由仍能工作，
             //   只是能力过滤和美元预算估算会少掉这条模型的信息。
+            // - 这里的“引用”不仅包括 primary，也包括每一条 fallbacks 里的候选。
+            // - 所以如果你自定义了 lanes，通常也应该把同一批模型同步补到这里；
+            //   只改 lanes 而不补 modelCatalog，更适合临时测试，不适合长期正式配置。
             // - 如果某个模型没有 reasoningLevel，系统不会自动猜它是 low / medium / high；
             //   这条能力过滤会直接跳过该模型。
 

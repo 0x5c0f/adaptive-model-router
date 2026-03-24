@@ -252,6 +252,30 @@ describe("adaptive-model-router", () => {
     expect(ref).toBe("test/structured-ok");
   });
 
+  it("supports multiple fallbacks and walks them in order until one is eligible", () => {
+    const cfg = registerConfig({
+      lanes: {
+        medium: {
+          balanced: {
+            primary: "test/plain-first",
+            fallbacks: ["test/plain-second", "test/structured-third"],
+          },
+        },
+      },
+      modelCatalog: {
+        "test/plain-first": { structuredOutput: false, reasoningLevel: "medium" },
+        "test/plain-second": { structuredOutput: false, reasoningLevel: "medium" },
+        "test/structured-third": { structuredOutput: true, reasoningLevel: "medium" },
+      },
+    });
+    const ref = pickEligibleModelRef(cfg as any, "medium", "balanced", {
+      needsStructuredOutput: true,
+      needsDeepReasoning: false,
+      needsLongContext: false,
+    });
+    expect(ref).toBe("test/structured-third");
+  });
+
   it("falls back to an alternative lane target when the requested target has no eligible model", async () => {
     const hook = await createBeforeModelResolveHook({
       stateDir,

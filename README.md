@@ -487,6 +487,16 @@ openclaw router audit --type route_decision
   - 写非空数组时只使用你提供的数组
   - 写 `[]` 时会显式清空这组 fallback
   - 也就是说，`[]` 在这里表示“不要任何回退候选”
+  - 支持配置多个 fallback，插件会按你给出的顺序依次走这些候选
+  - 但这里的 fallback 属于“路由选择阶段”的候选链，不是同一轮 API 请求失败后的自动重试链
+  - 当前插件在 `before_model_resolve` 阶段只能返回一个最终 `providerOverride / modelOverride`
+  - 所以如果 primary 真正发起请求后才失败，后续是否继续重试，取决于 OpenClaw 自身的模型 fallback 机制，而不是这组 lane fallback
+  - 更具体地说，通常只有下面几种情况才会从 `primary` 切到 `fallbacks`
+    - 当前请求需要 `structuredOutput`、`longContext` 或 `needsDeepReasoning`，而 `primary` 在 `modelCatalog` 里被显式标成不适合
+    - `primary` 在上一轮失败后被 `health/cooldown` 标成暂时不可用，下一轮路由时会先跳过它
+    - `primary` 和前面的 fallback 都不满足条件，插件会继续按顺序尝试后面的 fallback
+  - 相反，如果 `primary` 当前可用、也没有被能力过滤掉，那么这一轮通常就直接返回 `primary`
+  - 如果 `primary` 是在真正发起模型请求之后才失败，插件不会在这一轮里继续往下走 `fallbacks`
 
 - `modelCatalog`
   - 顶层是按模型引用 key 合并，例如 `openai/gpt-5-mini`
@@ -548,6 +558,8 @@ openclaw router audit --type route_decision
   - 路由仍然可以正常工作
   - 但能力过滤会少掉这条模型的显式元数据
   - 美元预算估算也拿不到这条模型的价格信息
+  - 这里的“引用”不只是 `primary`
+  - 也包括同一条 `fallbacks` 里的所有候选
 
 - 如果 `modelCatalog` 里定义了某个模型，但 `lanes` 从来没有引用它
   - 这条元数据通常不会参与当前路由
@@ -560,6 +572,15 @@ openclaw router audit --type route_decision
 - 但如果你启用了能力过滤、长上下文判断、结构化输出判断、美元预算护栏，`modelCatalog` 最好和 `lanes` 里实际出现的模型保持一致
 - 如果你没有显式配置 `modelCatalog`，插件会先使用内置默认 `modelCatalog`
 - 但这份默认表只覆盖插件内置推荐的那组默认模型；如果你把 `lanes` 改成自己的模型引用，而 `modelCatalog` 没同步补齐，这些模型的能力/价格信息就会变成“未知”
+
+可以把这条规则直接当成生产配置要求：
+
+- 如果你自定义了 `lanes`，通常也应该同步补齐同一批模型的 `modelCatalog`
+- 这里的“同一批模型”指的是每个 `lane/policy` 下的 `primary + fallbacks` 整条候选链
+- 只改 `lanes` 而不补 `modelCatalog`，更适合临时测试，不适合长期正式配置
+- 否则这些模型在插件眼里就是“能被选中，但能力未知”
+- 这会让 `structuredOutput`、`longContext`、`reasoningLevel`、美元预算这些增强能力明显退化
+- 当前实现不会自动为缺失模型猜测默认能力值，因为猜错往往比保守地保持未知更危险
 
 `modelCatalog` 里目前最重要的字段有两类：
 

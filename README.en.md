@@ -228,6 +228,16 @@ Two more object-based settings are easy to misread:
   - a non-empty array uses only the array you provided
   - `[]` explicitly clears the fallback list
   - in other words, `[]` here means "no fallback candidates"
+  - multiple fallback entries are supported, and the plugin walks them in the order you configured
+  - however, these fallbacks belong to the routing-selection phase, not to same-request API retry behavior
+  - at `before_model_resolve` time the plugin can only return one final `providerOverride / modelOverride`
+  - if the chosen primary model fails after the request starts, any later retry depends on OpenClaw's own model fallback machinery, not on this lane fallback list
+  - more concretely, the plugin normally switches from `primary` to `fallbacks` only when one of these happens:
+    - the request needs `structuredOutput`, `longContext`, or `needsDeepReasoning`, and `primary` is explicitly marked as unsuitable in `modelCatalog`
+    - `primary` was put into `health/cooldown` after a previous failure, so the next request skips it
+    - `primary` and earlier fallback entries are all ineligible, so the plugin keeps walking the list in order
+  - by contrast, if `primary` is eligible and not cooled down, that request usually returns `primary`
+  - if `primary` fails only after the real model request has already started, the plugin does not continue walking this fallback list inside the same request
 
 - `modelCatalog`
   - the top level merges by model ref key, such as `openai/gpt-5-mini`
@@ -252,6 +262,7 @@ In practice:
   - routing still works
   - but capability filtering has less explicit metadata to work with
   - USD budget estimation also lacks pricing for that model
+  - and "references" here includes both the lane `primary` and every entry in that lane target's `fallbacks`
 
 - if `modelCatalog` defines a model that is never referenced by `lanes`
   - that metadata usually stays unused for the current routing setup
@@ -260,6 +271,15 @@ In practice:
   - the plugin starts from its built-in default catalog
   - but that default catalog only covers the plugin's built-in recommended default model refs
   - if your `lanes` use different model refs, those models can end up with unknown capability and pricing metadata
+
+Treat this as a practical production rule:
+
+- if you customize `lanes`, you should usually add the same model refs to `modelCatalog`
+- and "the same model refs" means the full `primary + fallbacks` candidate chain for each lane/policy target
+- changing only `lanes` without updating `modelCatalog` is better suited for temporary testing than for long-term production use
+- otherwise those models become "selectable, but capability-unknown" to the plugin
+- that weakens `structuredOutput`, `longContext`, `reasoningLevel`, and USD-budget behavior
+- the current implementation intentionally does not guess default capability values for missing models, because a wrong guess is riskier than keeping them explicitly unknown
 
 The most important `modelCatalog` fields fall into two groups:
 
